@@ -1,6 +1,6 @@
+
 package com.workbridge.security;
 
-import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,47 +22,68 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class CustomJwtVerificattionFilter extends OncePerRequestFilter  {
+public class CustomJwtVerificattionFilter extends OncePerRequestFilter {
 
-	private final JwtUtils jwtUtils;
+    private final JwtUtils jwtUtils;
 
-	// spring security invokes doFilterInternal - once per every request
-	@Override
-	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-			throws ServletException, IOException {
-		try {
-			// 1. Get request authorization header's value
-			String authHeaderValue = request.getHeader("Authorization");
-			// 2. Get JWT - if it exists
-			if (authHeaderValue != null && authHeaderValue.startsWith("Bearer ")) {
-				String jwt = authHeaderValue.substring(7);
-				log.info("jwt found {} now validate ", jwt);
-				Claims claims = jwtUtils.verifyJwt(jwt);
-				log.info("verification success , extract claims & save it in a DTO");
-				// dto
-				JwtDTO dto = new JwtDTO(claims.get("user_id", Long.class), claims.get("user_role", String.class));
-				// create auth resp object
-				/*
-				 * UsernamePasswordAuthenticationToken(Object principal, Object credentials ,
-				 * Collection<GrantedAuthority> collection)
-				 */
-				UsernamePasswordAuthenticationToken token = new UsernamePasswordAuthenticationToken(dto, null,
-						List.of(new SimpleGrantedAuthority(dto.role())));
-				// save this under spring security context holder
-				SecurityContextHolder.getContext().setAuthentication(token);
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
+            throws ServletException, IOException {
 
-			} else {
-				log.info("no JWT found in auth header");
-			}
-			// continue with remaining filter chain -> D.S
-			filterChain.doFilter(request, response);
+        String authHeaderValue = request.getHeader("Authorization");
 
-		} catch (Exception e) {
-			// jwt verification failed
-			response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-			response.getWriter().print("Can't access the secured end point");
+        if (authHeaderValue != null && authHeaderValue.startsWith("Bearer ")) {
 
-		}
-	}
+            String jwt = authHeaderValue.substring(7);
 
+            try {
+                log.info("JWT found. Starting validation.");
+
+                Claims claims = jwtUtils.verifyJwt(jwt);
+
+                log.info("JWT verification successful.");
+
+                JwtDTO dto = new JwtDTO(
+                        claims.get("user_id", Long.class),
+                        claims.get("user_role", String.class)
+                );
+
+                UsernamePasswordAuthenticationToken token =
+                        new UsernamePasswordAuthenticationToken(
+                                dto,
+                                null,
+                                List.of(new SimpleGrantedAuthority(dto.role()))
+                        );
+
+                SecurityContextHolder.getContext().setAuthentication(token);
+
+                log.info("Authentication successfully set in SecurityContext.");
+
+            } catch (JwtException | IllegalArgumentException e) {
+
+                SecurityContextHolder.clearContext();
+
+                log.error("JWT validation failed: {}", e.getMessage());
+
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("text/plain");
+                response.setCharacterEncoding("UTF-8");
+
+                response.getWriter().write(
+                    "Can't access the secured end point: " + e.getMessage()
+                );
+
+                response.getWriter().flush();
+                return;
+            }
+
+        } else {
+            log.info("No JWT found in Authorization header.");
+        }
+
+        filterChain.doFilter(request, response);
+    }
 }

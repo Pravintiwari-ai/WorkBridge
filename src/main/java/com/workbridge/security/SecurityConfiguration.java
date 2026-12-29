@@ -41,11 +41,14 @@ public class SecurityConfiguration {
 			http.authorizeHttpRequests(request -> 
 			request.requestMatchers("/v3/api-docs/**","/swagger-ui/**","/users/encrypt-passwords")
 			.permitAll()
-			//3.2 Allow public access to - getting company details
-			.requestMatchers(HttpMethod.GET,"/companies").permitAll() 
 			// Allow public access to - any user 's signin
 					.requestMatchers(HttpMethod.POST,"/users/signin").permitAll() 
-			
+					.requestMatchers(HttpMethod.POST,"/users/signup").permitAll()
+					 .requestMatchers(
+			                    HttpMethod.POST,
+			                    "/freelancer-profiles/**"
+			                ).authenticated()
+
 					//3.6 any other remaining request needs - authentication
 					.anyRequest().authenticated()
 					

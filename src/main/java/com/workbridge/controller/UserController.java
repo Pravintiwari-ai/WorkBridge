@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.workbridge.dtos.AuthReq;
+import com.workbridge.dtos.RegisterReq;
 import com.workbridge.service.UserService;
 
 import jakarta.validation.Valid;
@@ -46,6 +47,16 @@ public class UserController {
 		return ResponseEntity.ok(
 				userService.signIn(request));
 	}
+	
+	
+	@PostMapping("/signup")
+	public ResponseEntity<?> signUp(@RequestBody @Valid RegisterReq request)
+	{
+		log.info("in user controller sign up {}",request);
+		return ResponseEntity.ok(
+				userService.registerUser(request));
+	}
+	
 	
 	
 }

@@ -6,4 +6,5 @@ import com.workbridge.entities.FreelancerProfile;
 
 public interface FreelancerProfileRepository extends JpaRepository<FreelancerProfile, Long>{
 
+	boolean existsByUserId(Long userId);
 }
